@@ -11,7 +11,8 @@ import { createMask } from '../masking/maskOps';
 import { analyzeAndTag } from '../analysis/tagging';
 import { runUpright } from '../analysis/upright';
 import { api } from '../api';
+import { applyCoupleLook, makeBwVersion, recommendCoupleLook } from '../analysis/coupleLook';
 
 export function testHooks() {
-  return { useApp, useLibrary, useDevelop, useView, host, startExport, defaultExportSettings, runAutoEnhance, loadReferenceImage, fitGrade, gradedEdit, describeLook, generateMask, createMask, analyzeAndTag, runUpright, api };
+  return { useApp, useLibrary, useDevelop, useView, host, startExport, defaultExportSettings, runAutoEnhance, loadReferenceImage, fitGrade, gradedEdit, describeLook, generateMask, createMask, analyzeAndTag, runUpright, api, applyCoupleLook, makeBwVersion, recommendCoupleLook };
 }

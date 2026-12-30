@@ -34,6 +34,8 @@ export interface SceneAnalysis {
   warmth: number;
   /** Local contrast estimate (mean absolute neighbour difference) */
   detail: number;
+  /** OkLab a/b distance between the mean colour of the lights and of the shadows (mixed-colour light) */
+  mixedLight: number;
 }
 
 const toSrgb = convertMatrix(SPACES.rec2020, SPACES.srgb);
@@ -42,6 +44,7 @@ const toSrgb = convertMatrix(SPACES.rec2020, SPACES.srgb);
 export function analyzePixels(data: Float32Array, w: number, h: number): SceneAnalysis {
   const L: number[] = [];
   let chroma = 0, haze = 0, skin = 0, sky = 0, foliage = 0, warm = 0, n = 0, det = 0, dn = 0;
+  let hiA = 0, hiB = 0, hiN = 0, loA = 0, loB = 0, loN = 0;
   const lum = new Float32Array(w * h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = (y * w + x) * 4;
@@ -62,6 +65,7 @@ export function analyzePixels(data: Float32Array, w: number, h: number): SceneAn
     // Sky: blue/cyan, reasonably bright, top 55% of frame
     if (y < h * 0.55 && hue > 200 && hue < 280 && l > 0.55 && c > 0.02) sky++;
     if (hue > 110 && hue < 165 && c > 0.04) foliage++;
+    if (l > 0.65) { hiA += a; hiB += bb; hiN++; } else if (l < 0.38 && l > 0.08) { loA += a; loB += bb; loN++; }
     n++;
   }
   for (let y = 0; y < h; y++) for (let x = 1; x < w; x++) {
@@ -75,6 +79,7 @@ export function analyzePixels(data: Float32Array, w: number, h: number): SceneAn
     key: L[Math.floor(L.length / 2)] ?? 0.5,
     chroma: chroma / N, haze: haze / N, skin: skin / N, sky: sky / N, foliage: foliage / N,
     warmth: warm / N, detail: det / Math.max(1, dn),
+    mixedLight: hiN > N * 0.05 && loN > N * 0.05 ? Math.hypot(hiA / hiN - loA / loN, hiB / hiN - loB / loN) : 0,
   };
 }
 
