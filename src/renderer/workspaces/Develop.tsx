@@ -12,6 +12,7 @@ import { ToneCurvePanel } from '../develop/panels/ToneCurvePanel';
 import { HslPanel, GradingPanel, CalibrationPanel } from '../develop/panels/ColorPanels';
 import { DetailPanel, OpticsPanel, TransformPanel, EffectsPanel, CropPanel } from '../develop/panels/MorePanels';
 import { PortraitPanel } from '../develop/panels/PortraitPanel';
+import { CoupleLooksPanel } from '../develop/panels/CoupleLooksPanel';
 import { MaskingPanel, MaskOverlay } from '../masking/MaskingPanel';
 import { Navigator, PresetsSection, SnapshotsSection, HistorySection } from '../develop/LeftPanels';
 import { GuidesOverlay, TargetedOverlay } from '../develop/ToolOverlays';
@@ -72,6 +73,7 @@ export function DevelopWorkspace({ mode }: { mode: 'develop' | 'masking' | 'colo
         <Histogram photo={photo} />
         {tool === 'crop' && <CropPanel />}
         {mode === 'develop' && <>
+          <CoupleLooksPanel />
           <BasicPanel />
           <ToneCurvePanel />
           <HslPanel />

@@ -544,7 +544,7 @@ const MESSAGES: Partial<Record<AiMaskTarget, string>> = {
  * Generate a mask for the open photo, store it in the catalog and register it
  * with the renderer. Returns the asset key, engine label and timing.
  */
-export async function generateMask(target: AiMaskTarget, key: string, opts: { box?: [number, number, number, number] } = {}): Promise<{ key: string; engine: string; kind: 'model' | 'heuristic'; ms: number }> {
+export async function generateMask(target: AiMaskTarget, key: string, opts: { box?: [number, number, number, number] } = {}): Promise<{ key: string; engine: string; kind: 'model' | 'heuristic'; ms: number; /** The mask and image in analysis space, for measurements */ analysis: { img: Img; mask: Float32Array } }> {
   const t0 = performance.now();
   await new Promise(r => setTimeout(r, 20)); // let the UI paint the busy state
   const an = renderAnalysisImage(target === 'eyes' || target === 'teeth' ? 1400 : 768);
@@ -562,5 +562,5 @@ export async function generateMask(target: AiMaskTarget, key: string, opts: { bo
   const { api } = await import('../api');
   await api.putBlob(key, 'image/png', png);
   host().setAsset({ key, width: bmp.w, height: bmp.h, data: bmp.data });
-  return { key, engine: provider.label, kind: provider.kind, ms: performance.now() - t0 };
+  return { key, engine: provider.label, kind: provider.kind, ms: performance.now() - t0, analysis: { img: an.img, mask: m } };
 }

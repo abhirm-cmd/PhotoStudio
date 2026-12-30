@@ -6,6 +6,7 @@
  */
 import { defaultEdit, deepMerge, pickGroups, type EditParams, type SettingGroup, type CurvePoint } from './edit';
 import type { Preset } from './types';
+import { COUPLE_LOOKS, COUPLE_LOOK_ORDER } from './coupleLooks';
 
 type Over = { [K in keyof EditParams]?: any };
 
@@ -138,6 +139,14 @@ export const BUILTIN_PRESETS: Preset[] = [
     grading: { highlights: wheel(35, 14), shadows: wheel(190, 22), balance: -6, blending: 60 },
     effects: { vignetteAmount: -10 },
   }, { note: 'Film-poster colour contrast' }),
+
+  /* ------------------------------------------- Couple Reference Looks */
+  ...COUPLE_LOOK_ORDER.map(id => {
+    const l = COUPLE_LOOKS[id];
+    return preset('Couple Reference Looks', `${l.letter} · ${l.name}`, l.over, {
+      note: `${l.inspiredBy ? `Inspired by ${l.inspiredBy}. ` : ''}Use for: ${l.useFor}. For face light and a calmer background, use Couple Looks in Develop.`,
+    });
+  }),
 
   /* -------------------------------------------------------------- Pastel */
   preset('Pastel', 'Cotton Candy', {
