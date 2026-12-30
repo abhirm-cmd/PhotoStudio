@@ -6,6 +6,7 @@ export const DEFAULT_SHORTCUTS: Record<string, string> = {
   'workspace.color': 'C',
   'workspace.presets': 'Shift+P',
   'workspace.reference': 'Shift+R',
+  'workspace.chat': 'Shift+T',
   'workspace.compare': 'Shift+C',
   'workspace.export': 'Mod+Shift+E',
   'view.loupe': 'E',
@@ -61,7 +62,7 @@ export const DEFAULT_SHORTCUTS: Record<string, string> = {
 
 export const SHORTCUT_LABELS: Record<string, string> = {
   'workspace.library': 'Library (grid)', 'workspace.develop': 'Develop', 'workspace.masking': 'Masking', 'workspace.color': 'Color',
-  'workspace.presets': 'Presets', 'workspace.reference': 'Reference Grade', 'workspace.compare': 'Compare', 'workspace.export': 'Export',
+  'workspace.presets': 'Presets', 'workspace.reference': 'Reference Grade', 'workspace.chat': 'Edit Chat', 'workspace.compare': 'Compare', 'workspace.export': 'Export',
   'view.loupe': 'Loupe view', 'view.survey': 'Survey view', 'view.fullscreen': 'Full screen', 'view.zoomToggle': 'Toggle zoom (fit / 100%)',
   'view.zoomIn': 'Zoom in', 'view.zoomOut': 'Zoom out', 'view.fit': 'Fit to screen', 'view.clipping': 'Clipping warnings',
   'view.beforeAfter': 'Before / After', 'view.splitCycle': 'Cycle compare mode', 'view.togglePanels': 'Hide / show panels',

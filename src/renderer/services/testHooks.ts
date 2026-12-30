@@ -11,7 +11,8 @@ import { createMask } from '../masking/maskOps';
 import { analyzeAndTag } from '../analysis/tagging';
 import { runUpright } from '../analysis/upright';
 import { api } from '../api';
+import { useEditChat } from './editChat';
 
 export function testHooks() {
-  return { useApp, useLibrary, useDevelop, useView, host, startExport, defaultExportSettings, runAutoEnhance, loadReferenceImage, fitGrade, gradedEdit, describeLook, generateMask, createMask, analyzeAndTag, runUpright, api };
+  return { useApp, useLibrary, useDevelop, useView, host, startExport, defaultExportSettings, runAutoEnhance, loadReferenceImage, fitGrade, gradedEdit, describeLook, generateMask, createMask, analyzeAndTag, runUpright, api, useEditChat };
 }

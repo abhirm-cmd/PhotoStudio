@@ -13,6 +13,7 @@ import { PresetsWorkspace } from './workspaces/Presets';
 import { ExportWorkspace } from './workspaces/Export';
 import { ReferenceWorkspace } from './workspaces/Reference';
 import { CompareWorkspace } from './workspaces/Compare';
+import { EditChatWorkspace } from './workspaces/EditChat';
 import { Modals } from './components/Modals';
 import { isSupported } from '@shared/formats';
 
@@ -65,6 +66,11 @@ export function App() {
         window.dispatchEvent(new CustomEvent('photostudio:reference-drop', { detail: paths[0] }));
         return;
       }
+      // Edit Chat takes dropped images as reference photos for the next message
+      if (useApp.getState().workspace === 'chat' && paths.every(p => isSupported(p))) {
+        window.dispatchEvent(new CustomEvent('photostudio:chat-drop', { detail: paths.slice(0, 4) }));
+        return;
+      }
       useApp.getState().openModal('import', { paths });
     };
     window.addEventListener('dragenter', enter);
@@ -95,6 +101,7 @@ export function App() {
         {(workspace === 'develop' || workspace === 'masking' || workspace === 'color') && <DevelopWorkspace mode={workspace} />}
         {workspace === 'presets' && <PresetsWorkspace />}
         {workspace === 'reference' && <ReferenceWorkspace />}
+        {workspace === 'chat' && <EditChatWorkspace />}
         {workspace === 'compare' && <CompareWorkspace />}
         {workspace === 'export' && <ExportWorkspace />}
       </div>
@@ -103,7 +110,7 @@ export function App() {
       <Toasts />
       <MenuHost />
       <PromptHost />
-      {dragOver && <div className="drop-overlay fixed">{workspace === 'reference' ? 'Drop a reference image' : 'Drop to import photos'}</div>}
+      {dragOver && <div className="drop-overlay fixed">{workspace === 'reference' ? 'Drop a reference image' : workspace === 'chat' ? 'Drop to attach as reference photos' : 'Drop to import photos'}</div>}
     </div>
   );
 }

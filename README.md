@@ -16,6 +16,7 @@ A desktop RAW photo manager and non-destructive editor (Electron + React + TypeS
 | Masking | Up to 12 masks, each combining components with add/subtract/intersect: brush, linear, radial, color range, luminance range, and one-click AI masks: Select Subject, Background, People and Object (a bundled U²-Net neural model running on this computer), plus Sky, Skin, Eyes and Teeth detection. All local adjustments per mask. |
 | Presets | ~30 built-in presets in 10 folders, live preview thumbnails, hover preview, amount 0–200 %, favorites, import/export, apply to many photos. |
 | Reference Grade | Drop in a reference image (or pick a catalog photo). PhotoStudio measures its tone and color, fits ordinary editable settings to your photo in a closed loop, and shows Reference / Original / Result. Color Only or Full Grade, Strength 0–150 %, apply, save as preset. |
+| Edit Chat | Describe the edit in your own words (“warmer and a bit brighter”, “darker, more dramatic sky”, “make the subject pop”, “moody film look”, “greens less saturated”) and attach up to 4 reference photos (file, drag and drop, or a catalog photo) to say “edit it like this”. Sky, subject, background and people requests create AI masks; references reuse Reference Grade. Each message is one undoable history step, the reply lists every slider it changed, and it runs on this computer. |
 | AI | Auto Enhance, scene tagging and AI masks all run locally. Subject, Background, People and Object masks use a neural segmentation model through ONNX Runtime Web; photos are never uploaded. |
 | Export | Tiled full-resolution GPU render to JPEG, PNG, TIFF (8/16-bit) and linear DNG, resize modes, sRGB / Display P3 / Adobe RGB / ProPhoto with embedded ICC, output sharpening, metadata control, filename templates, watermark, export presets. |
 | Safety | Automatic catalog backups and restore, originals checked by hash in the end-to-end test, nothing is deleted without confirmation. |
@@ -33,6 +34,7 @@ The [`pro/`](pro/) folder holds **PhotoStudio Pro**, a video editor with a multi
     npm test             # unit tests
     npm run demo         # regenerate the demo photos in resources/demo
     npm run test:e2e     # drives the built app end to end (see tests/fixtures/README.md)
+    node tests/e2e/chat.mjs   # Edit Chat end to end on the demo photos
     npm run dist         # installers via electron-builder
 
 ## Known limits
