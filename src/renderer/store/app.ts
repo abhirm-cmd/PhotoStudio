@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { AppSettings } from '@shared/types';
 import { api } from '../api';
 
-export type Workspace = 'library' | 'develop' | 'masking' | 'color' | 'presets' | 'reference' | 'compare' | 'export';
+export type Workspace = 'library' | 'develop' | 'masking' | 'color' | 'presets' | 'reference' | 'chat' | 'compare' | 'export';
 export type Modal = null | 'import' | 'settings' | 'shortcuts' | 'smartCollection' | 'savePreset' | 'syncSettings' | 'pasteSettings' | 'restore';
 
 export interface Toast { id: number; kind: 'info' | 'success' | 'error'; title: string; body?: string; action?: { label: string; run: () => void }; ttl?: number }

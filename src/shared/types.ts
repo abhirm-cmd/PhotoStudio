@@ -163,7 +163,7 @@ export interface AppSettings {
   general: { language: string; uiScale: number; theme: 'dark' | 'darker' | 'high-contrast'; startup: 'last' | 'library'; confirmDeletes: boolean };
   performance: { gpu: boolean; cacheSizeMB: number; previewQuality: 'standard' | 'high' | 'full'; previewLongEdge: number; backgroundProcessing: boolean; workerThreads: number };
   catalog: { location: string; backupLocation: string; autoBackup: 'never' | 'daily' | 'weekly' | 'on-exit'; keepBackups: number; lastBackup: string | null; writeXmpSidecars: boolean };
-  ai: { provider: 'local' | 'cloud' | 'off'; cloudEndpoint: string; cloudConsent: boolean; analyzeOnImport: boolean; models: Record<string, string> };
+  ai: { provider: 'local' | 'cloud' | 'off'; cloudEndpoint: string; cloudConsent: boolean; analyzeOnImport: boolean; models: Record<string, string>; /** Edit Chat sends messages, the photo and references to Claude */ claudeChat?: boolean };
   color: { displayProfile: 'srgb' | 'display-p3'; workingSpace: 'rec2020-linear'; softProof: ColorSpaceId | null };
   shortcuts: Record<string, string>;
   panels: Record<string, any>;

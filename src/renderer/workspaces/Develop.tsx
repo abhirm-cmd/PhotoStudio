@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Crop, Pipette, Layers, Sparkles, Copy, ClipboardPaste, RotateCcw, Undo2, Redo2 } from 'lucide-react';
+import { Crop, Pipette, Layers, Sparkles, MessageSquareText, Copy, ClipboardPaste, RotateCcw, Undo2, Redo2 } from 'lucide-react';
 import { useLibrary, activePhoto } from '../store/library';
 import { useDevelop } from '../store/develop';
 import { useApp } from '../store/app';
@@ -108,6 +108,7 @@ function RightHeader({ mode }: { mode: string }) {
       <button className={`icon-btn${tool === 'wb' ? ' active' : ''}`} onClick={() => setTool('wb')} title="White balance picker (W)" aria-label="White balance picker"><Pipette size={16} /></button>
       <button className={`icon-btn${mode === 'masking' ? ' active' : ''}`} onClick={() => goWorkspace(mode === 'masking' ? 'develop' : 'masking')} title="Masking (M)" aria-label="Masking"><Layers size={16} /></button>
       <button className="icon-btn" onClick={() => runAutoEnhance(0.7)} title="AI Auto Enhance" aria-label="AI Auto Enhance"><Sparkles size={16} className="accent" /></button>
+      <button className="icon-btn" onClick={() => goWorkspace('chat')} title="Edit Chat: describe the edit in words (Shift+T)" aria-label="Edit Chat"><MessageSquareText size={16} /></button>
       <span className="grow" />
       <button className="icon-btn" disabled={!canUndo} onClick={() => dev().undo()} title="Undo" aria-label="Undo"><Undo2 size={15} /></button>
       <button className="icon-btn" disabled={!canRedo} onClick={() => dev().redo()} title="Redo" aria-label="Redo"><Redo2 size={15} /></button>

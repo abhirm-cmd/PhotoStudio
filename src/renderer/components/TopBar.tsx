@@ -12,6 +12,7 @@ const TABS: { id: Workspace; label: string; star?: boolean }[] = [
   { id: 'color', label: 'Color' },
   { id: 'presets', label: 'Presets' },
   { id: 'reference', label: 'Reference Grade', star: true },
+  { id: 'chat', label: 'Edit Chat', star: true },
   { id: 'compare', label: 'Compare' },
   { id: 'export', label: 'Export' },
 ];

@@ -6,6 +6,7 @@ import { Catalog } from './catalog';
 import { PreviewCache, decodeToRgb16 } from './media';
 import { Importer, scanPaths, type RawThumbResult } from './importer';
 import { SettingsStore } from './settings';
+import { claudeStatus, setClaudeKey, claudeEditChat } from './claude';
 import { exportOne } from './exporter';
 import { createBackup, listBackups, restoreBackup, isBackupDue } from './backup';
 import { readMetadata } from './metadata';
@@ -263,6 +264,10 @@ const api: Record<string, Handler> = {
   'cache:size': () => previews.sizeBytes(),
   'cache:clear': () => previews.clear(),
   'window:toggleFullscreen': () => win?.setFullScreen(!win.isFullScreen()),
+
+  'claude:status': () => claudeStatus(),
+  'claude:setKey': (key: string | null) => setClaudeKey(key),
+  'claude:editChat': (req: any) => claudeEditChat(req),
 };
 
 function registerIpc() {

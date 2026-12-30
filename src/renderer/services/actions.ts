@@ -68,6 +68,7 @@ const handlers: Record<string, () => void> = {
   'workspace.color': () => goWorkspace('color'),
   'workspace.presets': () => goWorkspace('presets'),
   'workspace.reference': () => goWorkspace('reference'),
+  'workspace.chat': () => goWorkspace('chat'),
   'workspace.compare': () => goWorkspace('compare'),
   'workspace.export': () => goWorkspace('export'),
   'view.loupe': () => { if (app().workspace !== 'library') goWorkspace('library'); lib().setView(lib().view === 'loupe' ? 'grid' : 'loupe'); },
