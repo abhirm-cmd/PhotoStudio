@@ -315,3 +315,9 @@ input[type='range'].range { accent-color: var(--accent); width: 110px; }
 .chat-picker .ref-catalog { max-height: 180px; }
 .chat-drop { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(10, 10, 12, 0.7); color: var(--accent-strong); font-weight: 600; pointer-events: none; }
 .spin { animation: spin 0.8s linear infinite; flex: 0 0 auto; }
+.claude-banner { padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--accent-soft); display: flex; flex-direction: column; gap: 6px; }
+.claude-banner p { margin: 0; display: flex; gap: 6px; align-items: flex-start; }
+.claude-key { display: flex; flex-direction: column; gap: 6px; }
+.claude-key p { margin: 0; }
+.claude-key .row { gap: 6px; align-items: center; }
+.engine-tag { align-self: flex-start; font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent-strong); }

@@ -73,3 +73,37 @@ describe('edit chat parser', () => {
     expect(s.some(x => x.startsWith('Vignette −25'))).toBe(true);
   });
 });
+
+import { sanitizeClaudeOps, CLAUDE_EDIT_SCHEMA, describeCurrentEdit } from '../../src/shared/editChat';
+describe('Claude answers', () => {
+  const op = (o: any) => ({ kind: 'adjust', key: '', target: '', look: '', channels: [], prop: '', amount: 0, absolute: false, mode: '', ...o });
+  it('keeps valid operations, clamps amounts and drops junk', () => {
+    const ops = sanitizeClaudeOps([
+      op({ kind: 'local', target: 'sky', key: 'exposure', amount: -9 }),
+      op({ kind: 'adjust', key: 'temp', amount: 6500, absolute: true }),
+      op({ kind: 'adjust', key: 'nonsense', amount: 5 }),
+      op({ kind: 'hsl', channels: ['green', 'green', 'pink'], prop: 'saturation', amount: -30 }),
+      op({ kind: 'look', look: 'film', amount: 0.6 }),
+      op({ kind: 'reference', mode: 'color', amount: 0.8 }),
+      'garbage',
+    ], false);
+    expect(ops).toEqual([
+      { kind: 'look', look: 'film', strength: 0.6 },
+      { kind: 'adjust', key: 'temp', value: 6500 },
+      { kind: 'hsl', channels: ['green'], prop: 'saturation', delta: -30 },
+      { kind: 'local', target: 'sky', key: 'exposure', delta: -4 },
+    ]);
+  });
+  it('allows reference only with attachments and undo alone', () => {
+    expect(sanitizeClaudeOps([op({ kind: 'reference', mode: 'full', amount: 1 })], true)).toEqual([{ kind: 'reference', mode: 'full', strength: 1 }]);
+    expect(sanitizeClaudeOps([op({ kind: 'adjust', key: 'contrast', amount: 10 }), op({ kind: 'undo' })], false)).toEqual([{ kind: 'undo' }]);
+  });
+  it('schema requires every field so structured outputs accept it', () => {
+    const item = CLAUDE_EDIT_SCHEMA.properties.ops.items;
+    expect([...item.required].sort()).toEqual(Object.keys(item.properties).sort());
+  });
+  it('describes the current edit', () => {
+    const e = defaultEdit(true); e.exposure = 0.5;
+    expect(describeCurrentEdit(e, true)).toContain('Exposure +0.50');
+  });
+});

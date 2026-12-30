@@ -8,6 +8,7 @@ import { _electron as electron } from 'playwright';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import http from 'node:http';
 
 const root = path.resolve(import.meta.dirname, '..', '..');
 const out = path.join(root, 'tests', 'output', 'chat');
@@ -19,11 +20,31 @@ const demo = path.join(root, 'resources', 'demo');
 let failed = 0;
 const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(`${ok ? '✓' : '✗'} ${name}${detail ? ` — ${detail}` : ''}`); };
 
+// Stand-in for the Claude API: records the request and returns a fixed structured answer.
+const seen = [];
+const fake = http.createServer((req, res) => {
+  let body = '';
+  req.on('data', c => { body += c; });
+  req.on('end', () => {
+    const json = JSON.parse(body || '{}');
+    seen.push({ url: req.url, headers: req.headers, json });
+    const answer = { reply: 'I warmed the light and pulled the sky down so the sunset glows.', ops: [
+      { kind: 'adjust', key: 'temp', target: '', look: '', channels: [], prop: '', amount: 450, absolute: false, mode: '' },
+      { kind: 'local', key: 'highlights', target: 'sky', look: '', channels: [], prop: '', amount: -35, absolute: false, mode: '' },
+    ] };
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ id: 'msg_test', type: 'message', role: 'assistant', model: json.model, stop_reason: 'end_turn', stop_sequence: null,
+      content: [{ type: 'text', text: JSON.stringify(answer) }], usage: { input_tokens: 1, output_tokens: 1 } }));
+  });
+}).listen(0, '127.0.0.1');
+await new Promise(r => fake.once('listening', r));
+const fakeUrl = `http://127.0.0.1:${fake.address().port}`;
+
 const electronPath = (await import('electron')).default;
 const app = await electron.launch({
   executablePath: electronPath,
   args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', root],
-  env: { ...process.env, PHOTOSTUDIO_TEST: '1', PHOTOSTUDIO_USER_DATA: userData },
+  env: { ...process.env, PHOTOSTUDIO_TEST: '1', PHOTOSTUDIO_USER_DATA: userData, ANTHROPIC_API_KEY: 'sk-ant-test', ANTHROPIC_BASE_URL: fakeUrl },
   timeout: 60_000,
 });
 const page = await app.firstWindow();
@@ -101,12 +122,27 @@ try {
   e = await L(() => window.__photostudio.useDevelop.getState().edit);
   check('Follow-up edit stacks on the reference grade', e.effects.grainAmount > 0 && e.effects.vignetteAmount < 0, r.changes.join(' | '));
   await shot('05-chat-conversation');
+
+  // Claude mode (against the local stand-in)
+  await L(id => window.__photostudio.useLibrary.getState().setActive(id), coast.id);
+  await until(id => window.__photostudio.useDevelop.getState().photoId === id && window.__photostudio.useView.getState().ready, coast.id, 60_000, 'coast again');
+  await page.click('.chat-panel .seg button:has-text("Claude")');
+  await page.waitForTimeout(600);
+  const t0 = await L(() => window.__photostudio.useDevelop.getState().edit.wb.temp);
+  r = await say('make it feel like a warm summer evening and tame that bright sky');
+  e = await L(() => window.__photostudio.useDevelop.getState().edit);
+  const req = seen[seen.length - 1]?.json;
+  const imgs = (req?.messages?.at(-1)?.content ?? []).filter(b => b.type === 'image').length;
+  check('Claude mode sends the photo and message', req?.model === 'claude-opus-5-6' && imgs === 1 && JSON.stringify(req).includes('warm summer evening') && req?.output_config?.format?.type === 'json_schema', `model ${req?.model}, images ${imgs}`);
+  check('Claude answer applied as sliders and a sky mask', r.engine === 'claude' && e.wb.temp === t0 + 450 && e.masks.some(m => m.name === 'Chat · Sky' && m.adjust.highlights === -35), `${r.text} · ${r.changes.join(' | ')}`);
+  await shot('06-chat-claude');
 } catch (err) {
   failed++;
   console.log('✗ crashed:', err.message);
   await shot('error').catch(() => {});
 } finally {
   await app.close();
+  fake.close();
   console.log(failed ? `\n${failed} check(s) failed` : '\nAll chat checks passed');
   process.exit(failed ? 1 : 0);
 }

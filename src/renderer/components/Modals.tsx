@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { ClaudeKeyForm, useClaudeStatus } from '../workspaces/EditChat';
 import { FolderOpen, Files, Plus, Trash2, HardDriveDownload, RotateCcw, Keyboard, Save, Filter, Import, Settings as SettingsIcon, ShieldCheck } from 'lucide-react';
 import { useApp } from '../store/app';
 import { useLibrary } from '../store/library';
@@ -114,6 +115,11 @@ function ImportModal({ paths: initial, onClose }: { paths?: string[]; onClose():
 
 type SettingsTab = 'general' | 'performance' | 'catalog' | 'ai' | 'color' | 'shortcuts';
 
+function ClaudeKeySettings() {
+  const [status, setStatus] = useClaudeStatus();
+  return <ClaudeKeyForm status={status} onChange={setStatus} />;
+}
+
 function SettingsModal({ tab: initial, onClose }: { tab?: SettingsTab; onClose(): void }) {
   const [tab, setTab] = useState<SettingsTab>(initial ?? 'general');
   const settings = useApp(s => s.settings);
@@ -138,7 +144,9 @@ function SettingsModal({ tab: initial, onClose }: { tab?: SettingsTab; onClose()
           {tab === 'ai' && <>
             <div className="field-row"><label>AI features</label><Seg value={settings.ai.provider === 'off' ? 'off' : 'local'} onChange={v => update({ ai: { provider: v } })} options={[{ value: 'local', label: 'On this device' }, { value: 'off', label: 'Off' }]} /></div>
             <label className="check"><input type="checkbox" checked={settings.ai.analyzeOnImport} disabled={settings.ai.provider === 'off'} onChange={e => update({ ai: { analyzeOnImport: e.target.checked } })} />Analyse and tag new photos after import</label>
-            <div className="notice"><ShieldCheck size={14} /><div>All analysis (auto enhance, masks, scene tags, reference grading) runs locally. PhotoStudio does not upload photos anywhere. If a cloud option is ever added, it will ask for your permission before any image leaves this computer.</div></div>
+            <div className="notice"><ShieldCheck size={14} /><div>All analysis (auto enhance, masks, scene tags, reference grading) runs locally. The only exception is Edit Chat when you switch it to Claude: then each chat message, the photo you are editing and its reference photos are sent to Anthropic.</div></div>
+            <div className="field-row"><label>Edit Chat</label><Seg value={settings.ai.claudeChat ? 'claude' : 'local'} onChange={v => update({ ai: { claudeChat: v === 'claude' } })} options={[{ value: 'local', label: 'Built-in rules' }, { value: 'claude', label: 'Claude (online)' }]} /></div>
+            {settings.ai.claudeChat && <ClaudeKeySettings />}
           </>}
           {tab === 'color' && <>
             <div className="field-row"><label>Display</label><Seg value={settings.color.displayProfile} onChange={v => update({ color: { displayProfile: v } })} options={[{ value: 'srgb', label: 'sRGB' }, { value: 'display-p3', label: 'Display P3' }]} /></div>

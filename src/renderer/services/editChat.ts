@@ -15,10 +15,12 @@ import '../analysis/neural';
 import { MAX_MASKS } from '../engine/params';
 import { blendEdits, cloneEdit, defaultLocal, uid, type EditParams, type Mask, type AiMaskTarget } from '@shared/edit';
 import {
-  parseInstruction, applyGlobalOps, applyLocalOps, resetEdit, summarizeEdit, LOOK_LABEL, TARGET_LABEL,
-  type ChatOp, type LocalTarget, type LocalKey,
+  parseInstruction, applyGlobalOps, applyLocalOps, resetEdit, summarizeEdit, sanitizeClaudeOps, describeCurrentEdit, LOOK_LABEL, TARGET_LABEL,
+  type ChatOp, type LocalTarget, type LocalKey, type ParsedInstruction,
 } from '@shared/editChat';
 import type { Photo } from '@shared/types';
+import { api } from '../api';
+import { renderVersion } from '../workspaces/Compare';
 
 export interface ChatReference extends ReferenceImage { id: string }
 
@@ -31,6 +33,8 @@ export interface ChatMessage {
   changes?: string[];
   /** History index right after this edit (so the newest edit can be undone from the chat) */
   historyIndex?: number;
+  /** Who interpreted the message */
+  engine?: 'claude' | 'local';
   status?: 'working' | 'done' | 'error' | 'info';
 }
 
@@ -125,29 +129,74 @@ async function ensurePortraitLayer(photoId: number, kind: 'skin' | 'eyes' | 'tee
   catch (e: any) { return e?.message ?? `${kind} detection failed`; }
 }
 
-export interface RunResult { reply: string; changes: string[]; status: ChatMessage['status']; historyIndex?: number }
+export interface RunResult { reply: string; changes: string[]; status: ChatMessage['status']; historyIndex?: number; engine: 'claude' | 'local' }
+
+const blobBytes = async (url: string) => new Uint8Array(await (await fetch(url)).arrayBuffer());
+const ipcMessage = (e: any) => String(e?.message ?? e).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '');
+
+/** Ask Claude to interpret the message; it sees the photo as it looks now and the references. */
+async function interpretWithClaude(photo: Photo, text: string, refs: ChatReference[], history: ChatMessage[]): Promise<{ parsed: ParsedInstruction; reply: string }> {
+  const dev = useDevelop.getState();
+  const url = await renderVersion(photo, dev.edit);
+  try {
+    const res = await api.claudeEditChat({
+      text,
+      history: history.filter(m => m.status !== 'working').map(m => ({ role: m.role, text: m.role === 'assistant' && m.changes?.length ? `${m.text}\n(Changed: ${m.changes.join('; ')})` : m.text })),
+      photo: { jpeg: await blobBytes(url), filename: photo.filename, isRaw: dev.isRaw },
+      current: describeCurrentEdit(dev.edit, dev.isRaw),
+      references: await Promise.all(refs.map(async r => ({ label: r.label, jpeg: await blobBytes(r.url) }))),
+    });
+    return { parsed: { ops: sanitizeClaudeOps(res.ops, refs.length > 0), unknown: [], notes: [] }, reply: res.reply.trim() };
+  } finally { URL.revokeObjectURL(url); }
+}
 
 /** Run one chat message against the open photo. */
-export async function runChatMessage(photo: Photo, text: string, refs: ChatReference[]): Promise<RunResult> {
+export async function runChatMessage(photo: Photo, text: string, refs: ChatReference[], opts: { useClaude?: boolean; history?: ChatMessage[] } = {}): Promise<RunResult> {
   const dev = useDevelop.getState();
-  if (dev.photoId !== photo.id || !host().renderer?.source) return { reply: 'The photo is still loading. Try again in a moment.', changes: [], status: 'error' };
-  const parsed = parseInstruction(text, { hasReference: refs.length > 0 });
+  if (dev.photoId !== photo.id || !host().renderer?.source) return { reply: 'The photo is still loading. Try again in a moment.', changes: [], status: 'error', engine: 'local' };
+  let parsed: ParsedInstruction;
+  let claudeReply = '';
+  let engine: 'claude' | 'local' = 'local';
+  const fallbackNote: string[] = [];
+  if (opts.useClaude) {
+    try {
+      const r = await interpretWithClaude(photo, text, refs, opts.history ?? []);
+      parsed = r.parsed; claudeReply = r.reply; engine = 'claude';
+    } catch (e) {
+      parsed = parseInstruction(text, { hasReference: refs.length > 0 });
+      fallbackNote.push(`(${ipcMessage(e)} I used the built-in rules instead.)`);
+    }
+  } else parsed = parseInstruction(text, { hasReference: refs.length > 0 });
+  const result = await applyParsed(photo, text, refs, parsed);
+  if (engine === 'claude' && claudeReply) {
+    // Claude's own words lead; our notes about masks that failed etc. follow.
+    const extra = result.problems.join(' ');
+    result.reply = [claudeReply, extra].filter(Boolean).join(' ');
+    if (!result.changes.length && result.status !== 'done') result.status = 'info';
+  }
+  if (fallbackNote.length) result.reply = `${result.reply} ${fallbackNote.join(' ')}`;
+  return { reply: result.reply, changes: result.changes, status: result.status, historyIndex: result.historyIndex, engine };
+}
+
+async function applyParsed(photo: Photo, text: string, refs: ChatReference[], parsed: ParsedInstruction): Promise<Omit<RunResult, 'engine'> & { problems: string[] }> {
+  const dev = useDevelop.getState();
   const said: string[] = [];
   const problems: string[] = [...parsed.notes];
+  const done = (r: Omit<RunResult, 'engine'>) => ({ ...r, problems });
 
   if (!parsed.ops.length) {
     const hint = parsed.unknown.length ? `I didn't understand “${parsed.unknown.join('”, “')}”.` : "I didn't find an edit in that message.";
-    return {
+    return done({
       reply: `${hint} Try things like “warmer and a bit brighter”, “darker sky”, “make the subject pop”, “moody film look”, “greens less saturated”, or attach a reference photo and say “edit it like this”.${problems.length ? ' ' + problems.join(' ') : ''}`,
       changes: [], status: 'info',
-    };
+    });
   }
 
   if (parsed.ops[0].kind === 'undo') {
-    if (dev.index <= 0) return { reply: 'There is nothing to undo.', changes: [], status: 'info' };
+    if (dev.index <= 0) return done({ reply: 'There is nothing to undo.', changes: [], status: 'info' });
     const label = dev.history[dev.index].label;
     dev.undo();
-    return { reply: `Undid “${label}”.`, changes: [], status: 'done' };
+    return done({ reply: `Undid “${label}”.`, changes: [], status: 'done' });
   }
 
   dev.commit();
@@ -224,7 +273,7 @@ export async function runChatMessage(photo: Photo, text: string, refs: ChatRefer
 
   const changes = summarizeEdit(before, e);
   if (!changes.length) {
-    return { reply: ['Nothing changed.', ...problems, parsed.unknown.length ? `I didn't understand “${parsed.unknown.join('”, “')}”.` : ''].filter(Boolean).join(' '), changes: [], status: 'info' };
+    return done({ reply: ['Nothing changed.', ...problems, parsed.unknown.length ? `I didn't understand “${parsed.unknown.join('”, “')}”.` : ''].filter(Boolean).join(' '), changes: [], status: 'info' });
   }
 
   const label = `Edit Chat: ${text.trim().slice(0, 48) || 'match reference'}${text.trim().length > 48 ? '…' : ''}`;
@@ -237,7 +286,7 @@ export async function runChatMessage(photo: Photo, text: string, refs: ChatRefer
   else parts.push('Done. Here is what changed:');
   if (problems.length) parts.push(problems.join(' '));
   if (parsed.unknown.length) parts.push(`I skipped “${parsed.unknown.join('”, “')}” because I didn't understand it.`);
-  return { reply: parts.join(' '), changes, status: 'done', historyIndex: useDevelop.getState().index };
+  return done({ reply: parts.join(' '), changes, status: 'done', historyIndex: useDevelop.getState().index });
 }
 
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);

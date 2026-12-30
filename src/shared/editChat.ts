@@ -627,3 +627,114 @@ export const CHAT_SUGGESTIONS = [
   'Lift the shadows and recover the highlights',
   'Greens less saturated, deeper blues',
 ];
+
+/* ------------------------------------------------------------------ Claude */
+
+export const GLOBAL_KEYS = Object.keys(GLOBAL_STEP) as GlobalKey[];
+export const LOCAL_KEYS = Object.keys(LOCAL_STEP) as LocalKey[];
+export const LOCAL_TARGETS: LocalTarget[] = ['subject', 'sky', 'background', 'people'];
+
+/**
+ * JSON schema for Claude's answer (structured outputs). Flat on purpose: every
+ * operation carries every field, and `kind` says which ones matter.
+ */
+export const CLAUDE_EDIT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['reply', 'ops'],
+  properties: {
+    reply: { type: 'string', description: 'One or two friendly sentences to the photographer about what you changed and why. No slider list (the app shows it).' },
+    ops: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['kind', 'key', 'target', 'look', 'channels', 'prop', 'amount', 'absolute', 'mode'],
+        properties: {
+          kind: { type: 'string', enum: ['undo', 'reset', 'auto', 'reference', 'look', 'adjust', 'hsl', 'local'] },
+          key: { type: 'string', enum: ['', ...GLOBAL_KEYS, 'sharpness'] },
+          target: { type: 'string', enum: ['', ...LOCAL_TARGETS] },
+          look: { type: 'string', enum: ['', ...LOOKS] },
+          channels: { type: 'array', items: { type: 'string', enum: [...HSL_CHANNELS] } },
+          prop: { type: 'string', enum: ['', 'hue', 'saturation', 'luminance'] },
+          amount: { type: 'number' },
+          absolute: { type: 'boolean' },
+          mode: { type: 'string', enum: ['', 'color', 'full'] },
+        },
+      },
+    },
+  },
+} as const;
+
+/** Units, ranges and steps, for Claude's instructions. */
+export function claudeOpsGuide(): string {
+  const g = GLOBAL_KEYS.map(k => `${k} (range ${GLOBAL_RANGE[k].join('..')}, typical step ${GLOBAL_STEP[k]})`).join('; ');
+  const l = LOCAL_KEYS.map(k => `${k} (typical step ${LOCAL_STEP[k]})`).join('; ');
+  return [
+    'Operation kinds (fill unused fields with "", [], 0 or false):',
+    '- adjust: global slider. key = one of the global keys, amount = change to add, or the final value when absolute = true. temp is Kelvin (e.g. +600 warmer, or absolute 6500). vignette and grain are 0..100 strengths (vignette darkens the corners). skinSmoothing, teethWhitening, eyeEnhance, faceLight are portrait tools 0..100.',
+    `  Global keys: ${g}.`,
+    '- hsl: colour mixer. channels = colour ranges, prop = hue | saturation | luminance, amount = change (-100..100; hue shifts toward the neighbouring colour, e.g. green +20 moves toward aqua).',
+    '- local: adjustment inside an automatic AI mask. target = subject | sky | background | people, key = a local key, amount = change.',
+    `  Local keys: ${l}. Local temp/tint are relative -100..100. There is no lens blur: approximate background blur with sharpness -100, clarity -60, texture -60 and say so.`,
+    `- look: a built-in look on top of the current edit. look = ${LOOKS.join(' | ')}, amount = strength 0..1.5 (1 = normal, negative to tone an existing look down).`,
+    '- reference: match the attached reference photos (only when references are attached). mode = full (tone + colour) or color (colour only, keep exposure and contrast), amount = strength 0..1.5.',
+    '- auto: automatic enhance, amount = strength 0..1.',
+    '- reset: start over from the original. undo: undo the previous edit (use alone).',
+    'Operations run in this order: undo, reset, auto, reference, looks and global sliders, then masks. Prefer a few well-judged operations over many tiny ones. Hedges like "a bit" mean about half a typical step; "a lot" about double.',
+  ].join('\n');
+}
+
+/** Turn Claude's raw operations into checked ChatOps (drops anything out of range or malformed). */
+export function sanitizeClaudeOps(raw: unknown, hasReference: boolean): ChatOp[] {
+  if (!Array.isArray(raw)) return [];
+  const ops: ChatOp[] = [];
+  const num = (v: unknown, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, lo, hi) : null);
+  for (const o of raw.slice(0, 40) as any[]) {
+    if (!o || typeof o !== 'object') continue;
+    switch (o.kind) {
+      case 'undo': return [{ kind: 'undo' }];
+      case 'reset': ops.push({ kind: 'reset' }); break;
+      case 'auto': ops.push({ kind: 'auto', strength: num(o.amount, 0, 1) || 0.75 }); break;
+      case 'reference':
+        if (hasReference) ops.push({ kind: 'reference', mode: o.mode === 'color' ? 'color' : 'full', strength: num(o.amount, 0, 1.5) || 1 });
+        break;
+      case 'look':
+        if ((LOOKS as readonly string[]).includes(o.look)) { const s = num(o.amount, -1, 1.5); ops.push({ kind: 'look', look: o.look, strength: s == null || s === 0 ? 1 : s }); }
+        break;
+      case 'adjust': {
+        if (!(GLOBAL_KEYS as string[]).includes(o.key)) break;
+        const key = o.key as GlobalKey;
+        const [lo, hi] = GLOBAL_RANGE[key];
+        if (o.absolute) { const v = num(o.amount, lo, hi); if (v != null) ops.push({ kind: 'adjust', key, value: v }); }
+        else { const span = hi - lo; const d = num(o.amount, -span, span); if (d) ops.push({ kind: 'adjust', key, delta: d }); }
+        break;
+      }
+      case 'hsl': {
+        const channels = (Array.isArray(o.channels) ? o.channels : []).filter((c: string) => (HSL_CHANNELS as readonly string[]).includes(c));
+        const d = num(o.amount, -100, 100);
+        if (channels.length && ['hue', 'saturation', 'luminance'].includes(o.prop) && d) ops.push({ kind: 'hsl', channels: [...new Set(channels)] as HslChannel[], prop: o.prop, delta: d });
+        break;
+      }
+      case 'local': {
+        if (!(LOCAL_TARGETS as string[]).includes(o.target)) break;
+        const key = (o.key === 'sharpen' ? 'sharpness' : o.key) as LocalKey;
+        if (!(LOCAL_KEYS as string[]).includes(key)) break;
+        const d = key === 'exposure' ? num(o.amount, -4, 4) : num(o.amount, -100, 100);
+        if (d) ops.push({ kind: 'local', target: o.target, key, delta: d });
+        break;
+      }
+    }
+  }
+  const order: Record<ChatOp['kind'], number> = { undo: 0, reset: 1, auto: 2, reference: 3, look: 4, adjust: 5, hsl: 5, local: 6 };
+  return ops.sort((a, b) => order[a.kind] - order[b.kind]);
+}
+
+/** Non-default settings of an edit, so Claude knows where the photo stands. */
+export function describeCurrentEdit(e: EditParams, isRaw: boolean): string[] {
+  const d = defaultEdit(isRaw);
+  d.wb = { ...e.wb, mode: d.wb.mode };
+  const out = summarizeEdit(d, e).filter(s => !s.startsWith('Temperature'));
+  out.unshift(`White balance ${Math.round(e.wb.temp)} K, tint ${Math.round(e.wb.tint)} (${e.wb.mode})`);
+  return out;
+}

@@ -94,6 +94,10 @@ export const api = {
   cacheSize: () => call<number>('cache:size'),
   clearCache: () => call('cache:clear'),
   toggleFullscreen: () => call('window:toggleFullscreen'),
+
+  claudeStatus: () => call<{ hasKey: boolean; source: 'saved' | 'environment' | 'none'; model: string; canEncrypt: boolean }>('claude:status'),
+  setClaudeKey: (key: string | null) => call<{ hasKey: boolean; source: 'saved' | 'environment' | 'none'; model: string; canEncrypt: boolean }>('claude:setKey', key),
+  claudeEditChat: (req: { text: string; history: { role: 'user' | 'assistant'; text: string }[]; photo: { jpeg: Uint8Array; filename: string; isRaw: boolean }; current: string[]; references: { label: string; jpeg: Uint8Array }[] }) => call<{ reply: string; ops: unknown[] }>('claude:editChat', req),
 };
 
 export const media = {
